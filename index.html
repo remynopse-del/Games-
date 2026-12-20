@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17232a"><title>GuttyKreum — Japanese City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17232a;color:#edf4f7;font:14px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:12px}header,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:16px;letter-spacing:.08em;margin:4px 0 12px}.muted{color:#a9bdc6;font-size:12px}#frame{border:2px solid #627985;border-radius:8px;overflow:hidden;background:#273c3b;position:relative}canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}#hud{position:absolute;top:8px;left:8px;background:#071019df;border:1px solid #728b96;border-radius:6px;padding:7px 9px;font-size:12px;line-height:1.5}#toast{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#071019ed;border:1px solid #a9bdc6;border-radius:6px;padding:8px 12px;opacity:0;pointer-events:none;white-space:nowrap}button{border:1px solid #718b98;border-radius:6px;background:#263d49;color:white;padding:10px 13px;font-weight:650;touch-action:none}.controls{margin-top:10px}.pad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:42px 42px;gap:4px}.pad button{padding:0;font-size:18px}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}.actions{display:flex;gap:7px;flex-wrap:wrap}@media(max-width:560px){.hint{order:3;flex-basis:100%}}
+</style></head>
+<body><main><header><h1>GUTTYKREUM / JAPANESE CITY</h1><span class="muted" id="status">Canvas build · ready</span></header>
+<div id="frame"><canvas id="game" width="960" height="640"></canvas><div id="hud">HP 100 · <span id="coords">X 480 / Y 500</span><br>WASD / arrows · E interact</div><div id="toast"></div></div>
+<div class="controls"><div class="pad"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div><div class="hint muted">Explore the city, find the marked locations and interact. Touch controls are enabled for Android.</div><div class="actions"><button id="interact">Interact · E</button><button id="reset">Reset</button><button id="grid">Grid: off</button></div></div>
+<p class="muted">Milestone 0.1 · Self-contained playable foundation. Original licensed art integration and hand-authored map details come next.</p></main>
+<script>
+(()=>{'use strict';
+const c=document.getElementById('game'),g=c.getContext('2d'),W=c.width,H=c.height;
+g.imageSmoothingEnabled=false;
+const player={x:480,y:500},keys={},touch={x:0,y:0};let showGrid=false,last=0,toastTimer=0;
+const roads=[{x:0,y:270,w:W,h:100},{x:420,y:0,w:110,h:H},{x:0,y:555,w:W,h:85}];
+const blocks=[
+[55,55,260,165],[610,55,285,165],[55,410,270,115],[610,410,285,115],
+[70,385,100,20],[760,385,110,20],[350,65,50,150],[560,65,45,150],
+[350,430,50,100],[560,430,45,100]
+];
+const buildings=blocks.map((b,i)=>({x:b[0],y:b[1],w:b[2],h:b[3],tone:i%3}));
+const places=[{x:210,y:320,name:'Ramen Shop',done:false},{x:740,y:320,name:'Shrine Gate',done:false},{x:480,y:590,name:'Train Station',done:false}];
+function hit(x,y){return buildings.some(b=>x>b.x-8&&x<b.x+b.w+8&&y>b.y-8&&y<b.y+b.h+8)}
+function say(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,2100)}
+function interact(){let p=places.map(q=>({...q,d:Math.hypot(player.x-q.x,player.y-q.y)})).sort((a,b)=>a.d-b.d)[0];if(p&&p.d<58){places.find(q=>q.name===p.name).done=true;say(p.name+' discovered!')}else say('Explore closer to a marked location.')}
+function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function draw(){
+rect(0,0,W,H,'#526b55');
+for(let y=0;y<H;y+=32)for(let x=0;x<W;x+=32){if(((x/32+y/32)|0)%2===0)rect(x,y,32,32,'#58765d')}
+roads.forEach(r=>{rect(r.x,r.y,r.w,r.h,'#59636a');if(r.w>r.h){for(let x=0;x<W;x+=48)rect(x,r.y+r.h/2-2,25,4,'#d7c99a')}else{for(let y=0;y<H;y+=48)rect(r.x+r.w/2-2,y,4,25,'#d7c99a')}});
+buildings.forEach((b,i)=>{rect(b.x+7,b.y+8,b.w,b.h,'#293a3b');rect(b.x,b.y,b.w,b.h,['#a65f4e','#6d7880','#b18b5b'][b.tone]);rect(b.x+8,b.y+8,b.w-16,b.h-16,'#c5a77a');rect(b.x+14,b.y+14,b.w-28,b.h-28,['#9b5144','#526b79','#92734e'][b.tone]);for(let x=b.x+20;x<b.x+b.w-12;x+=34){rect(x,b.y+16,12,12,'#b8d0ce');rect(x,b.y+b.h-28,12,12,'#b8d0ce')}})
+places.forEach(p=>{let pulse=5+Math.sin(performance.now()/180)*3;g.beginPath();g.arc(p.x,p.y,12+pulse,0,Math.PI*2);g.fillStyle='#3d2d13';g.fill();g.strokeStyle=p.done?'#8ee0a2':'#ffda73';g.lineWidth=3;g.stroke();rect(p.x-3,p.y-10,6,20,'#fff0bd');rect(p.x-10,p.y-3,20,6,'#fff0bd');g.font='bold 13px system-ui';g.textAlign='center';g.fillStyle='#111';g.fillText(p.name,p.x+1,p.y-25);g.fillStyle='#fff';g.fillText(p.name,p.x,p.y-26)});
+rect(player.x-8,player.y-18,16,24,'#315d88');rect(player.x-6,player.y-25,12,10,'#d5a17b');rect(player.x-8,player.y-28,16,5,'#28202a');rect(player.x-7,player.y+6,5,7,'#29232a');rect(player.x+2,player.y+6,5,7,'#29232a');
+if(showGrid){g.strokeStyle='#ffffff28';for(let x=0;x<W;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+document.getElementById('coords').textContent='X '+Math.round(player.x)+' / Y '+Math.round(player.y);
+}
+function frame(t){let dt=Math.min((t-last)/16.67||1,2);last=t;let dx=(keys.right?1:0)-(keys.left?1:0)+touch.x,dy=(keys.down?1:0)-(keys.up?1:0)+touch.y,l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;let nx=Math.max(12,Math.min(W-12,player.x+dx*2.8*dt)),ny=Math.max(30,Math.min(H-12,player.y+dy*2.8*dt));if(!hit(nx,player.y))player.x=nx;if(!hit(player.x,ny))player.y=ny;draw();requestAnimationFrame(frame)}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[{w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right'}[k]||k]=true;if(k==='e'||k===' ')interact()});
+addEventListener('keyup',e=>{let k=e.key.toLowerCase();keys[{w:'up',arrowup:'up',s:'down',arrowdown:'down',a:'left',arrowleft:'left',d:'right',arrowright:'right'}[k]||k]=false});
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touch[d==='left'||d==='right'?'x':'y']=d==='left'||d==='up'?-1:1});function off(){if(d==='left'||d==='right')touch.x=0;else touch.y=0}['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,off))});
+document.getElementById('interact').onclick=interact;document.getElementById('reset').onclick=()=>{player.x=480;player.y=500;places.forEach(p=>p.done=false);say('Player reset.')};document.getElementById('grid').onclick=e=>{showGrid=!showGrid;e.currentTarget.textContent='Grid: '+(showGrid?'on':'off')};
+requestAnimationFrame(frame);
+})();
+</script></body></html>
